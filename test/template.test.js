@@ -1,7 +1,7 @@
-import { execFileSync } from 'child_process'
-import fs from 'fs'
-import path from 'path'
-import { fileURLToPath } from 'url'
+import { execFileSync } from 'node:child_process'
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import pug from 'pug'
 import { describe, expect, it } from 'vitest'
 import { tempDir, write } from './helpers.js'
@@ -34,7 +34,7 @@ const feeds = {
 describe('views/feed-link.pug', () => {
     it('links the feeds of the page\'s language', () => {
         expect(render({ app: { lang: 'en', feeds }, meta: { lang: 'de' } })).toBe(
-            '<link rel="alternate" type="application/atom+xml" href="/de/feed.xml" title="Demo &quot;DE&quot; &amp; Co">'
+            '<link rel="alternate" type="application/atom+xml" href="/de/feed.xml" title="Demo &quot;DE&quot; &amp; Co">',
         )
     })
 

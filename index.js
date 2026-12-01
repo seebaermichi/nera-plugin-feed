@@ -6,8 +6,8 @@
 // sees the final pagesData, writes each language's feed to
 // `.nera-cache/feed/` and hands the files to core to copy into `public/`.
 // See ROADMAP.md for the decisions (D1–D10) behind each step.
-import fs from 'fs'
-import path from 'path'
+import fs from 'node:fs'
+import path from 'node:path'
 import { loadConfig, resolveOrigin } from './src/config.js'
 import { collectEntries, defaultLanguage } from './src/entries.js'
 import { buildFeeds, feedLinks } from './src/feeds.js'
@@ -57,7 +57,7 @@ function reportMismatch(linked, written) {
     if (missing.length > 0) {
         warn(
             `pages link a feed for ${missing.join(', ')}, but it has no entries, ` +
-                `so no feed was written. ${fix}`
+                `so no feed was written. ${fix}`,
         )
     }
     if (unlinked.length > 0) {
@@ -72,7 +72,7 @@ export function getAssets({ app = {}, pagesData = [] } = {}) {
     if (!origin) {
         warn(
             'no site origin, so no feed was written. Set `origin` in ' +
-                'config/app.yaml (or `app_origin` in config/canonical-links.yaml).'
+                'config/app.yaml (or `app_origin` in config/canonical-links.yaml).',
         )
         return []
     }
@@ -81,21 +81,21 @@ export function getAssets({ app = {}, pagesData = [] } = {}) {
     if (undated.length > 0) {
         warn(
             `left out of the feed, because they have no valid date: ${undated.join(', ')}. ` +
-                'Set `date:` in their frontmatter (e.g. `date: 2026-10-14`).'
+                'Set `date:` in their frontmatter (e.g. `date: 2026-10-14`).',
         )
     }
     if (badLanguage.length > 0) {
         warn(
             'left out of the feed, because their language is not a language tag such as ' +
                 `en or pt-BR: ${badLanguage.join(', ')}. ` +
-                'Fix `lang` in their frontmatter or config/app.yaml.'
+                'Fix `lang` in their frontmatter or config/app.yaml.',
         )
     }
     if (groups.size === 0 && undated.length === 0 && badLanguage.length === 0) {
         warn(
             'no page is a feed entry, so no feed was written. Entries are pages whose layout is one of ' +
                 `${config.layouts.map((layout) => `"${layout}"`).join(', ') || '(none)'}; ` +
-                'set `layouts` (or `include`) in config/feed.yaml to match your posts.'
+                'set `layouts` (or `include`) in config/feed.yaml to match your posts.',
         )
     }
     if (app.feeds && typeof app.feeds === 'object') {

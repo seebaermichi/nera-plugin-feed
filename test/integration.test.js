@@ -1,6 +1,6 @@
-import fs from 'fs'
-import path from 'path'
-import { fileURLToPath, pathToFileURL } from 'url'
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { describe, it, expect, beforeAll } from 'vitest'
 import { build, expectWellFormed, tempDir, write } from './helpers.js'
 
@@ -46,7 +46,7 @@ function makeSite(dir, files = {}) {
         'pages/blog/hello.md': page(
             `title: Hello & welcome\n${post}\ndate: 2026-10-01\nupdated: 2026-10-05\n` +
                 'description: The first post.\ntags: nera, blog',
-            'See [about](/about.html) and ![a cat](img/cat.png "Cat").'
+            'See [about](/about.html) and ![a cat](img/cat.png "Cat").',
         ),
         'pages/blog/second.md': page(`title: Second\n${post}\ndate: 2026-10-03T08:00:00Z\nauthor: Jane`, 'Short <em>and</em> sweet.'),
         'pages/blog/hidden.md': page(`title: Hidden\n${post}\ndate: 2026-10-04\nfeed: false`),
@@ -191,7 +191,7 @@ describe('a site deployed under base_path with format: both', () => {
             'config/feed.yaml': 'format: both\nexclude:\n    - /blog/undated.html\n',
             'pages/blog/third.md': page(
                 'title: Third\nlayout: pages/post.pug\ndate: 2026-10-04',
-                '<picture><source srcset="/img/a.webp 1x, img/b.webp 2x"><img src="/sub/img/a.png" alt=""></picture>'
+                '<picture><source srcset="/img/a.webp 1x, img/b.webp 2x"><img src="/sub/img/a.png" alt=""></picture>',
             ),
         })
         warnings = await build(dir)

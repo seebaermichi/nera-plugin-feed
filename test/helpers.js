@@ -1,6 +1,6 @@
-import fs from 'fs'
-import os from 'os'
-import path from 'path'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import { afterAll, expect, vi } from 'vitest'
 import { XMLValidator } from 'fast-xml-parser'
 import run from '@nera-static/core'
@@ -64,8 +64,10 @@ export async function build(root) {
 
 // What fast-xml-parser's validator lets through but XML 1.0 forbids: a
 // character outside the Char production, and an entity reference other
-// than the five predefined ones or a numeric one.
-const XML_INVALID_CHAR = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/
+// than the five predefined ones or a numeric one. The C0 controls are
+// spelled `\p{Cc}` minus tab, LF, CR and the C1 range XML allows, so the
+// pattern holds no control character literally (no-control-regex).
+const XML_INVALID_CHAR = /(?![\t\n\r\u007F-\u009F])[\p{Cc}\uFFFE\uFFFF]/u
 const UNDEFINED_ENTITY = /&(?!(?:amp|lt|gt|apos|quot|#\d+|#x[0-9A-Fa-f]+);)/
 
 /**

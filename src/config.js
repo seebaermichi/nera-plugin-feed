@@ -1,4 +1,4 @@
-import path from 'path'
+import path from 'node:path'
 import { getConfig } from '@nera-static/plugin-utils'
 import { trimOrigin } from './urls.js'
 import { warn as consoleWarn } from './warn.js'

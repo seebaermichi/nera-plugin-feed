@@ -90,7 +90,13 @@ describe('buildAtom', () => {
             subtitle: nasty,
             author: nasty,
             selfUrl: 'https://example.com/feed.xml?a=1&b="2"',
-            entries: [entry({ title: nasty, author: nasty, tags: [nasty], summary: nasty, html: `<p>${nasty}</p><script>if (a < b) {}</script>` })],
+            entries: [entry({
+                title: nasty,
+                author: nasty,
+                tags: [nasty],
+                summary: nasty,
+                html: `<p>${nasty}</p><script>if (a < b) {}</script>`,
+            })],
         }))
         expectWellFormed(xml)
     })

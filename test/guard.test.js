@@ -15,7 +15,7 @@ describe('core version guard (D1)', () => {
 
     it('throws on an old core and names the way out', () => {
         expect(() => assertCoreVersion('4.12.0')).toThrow(
-            /plugin-feed: @nera-static\/core 4\.12\.0 is too old.*>= 4\.13\.0.*npm update/
+            /plugin-feed: @nera-static\/core 4\.12\.0 is too old.*>= 4\.13\.0.*npm update/,
         )
     })
 

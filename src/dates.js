@@ -8,7 +8,7 @@
 // fraction, and an optional `Z` or `±hh:mm` offset.
 const DATE_STRING = new RegExp(
     '^(\\d{4}-\\d{2}-\\d{2})' +
-    '(?:[T ](\\d{2}:\\d{2})(:\\d{2}(?:\\.\\d+)?)?\\s*(Z|[+-]\\d{2}:\\d{2})?)?$'
+    '(?:[T ](\\d{2}:\\d{2})(:\\d{2}(?:\\.\\d+)?)?\\s*(Z|[+-]\\d{2}:\\d{2})?)?$',
 )
 
 /** Frontmatter keys tried for the published date, in order. */
