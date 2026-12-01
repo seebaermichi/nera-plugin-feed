@@ -28,12 +28,18 @@ describe('plugin hooks', () => {
         expect(plugin.getAssets.constructor.name).toBe('Function')
     })
 
+    it('exports nothing but the hooks', () => {
+        expect(Object.keys(plugin).sort()).toEqual(['getAppData', 'getAssets'])
+    })
+
     it('getAppData throws when the site runs a core without getAssets', () => {
         writeFiles(cwd, {
             'package.json': '{}',
             'node_modules/@nera-static/core/package.json': '{"name":"@nera-static/core","version":"4.12.0"}',
         })
-        expect(() => plugin.getAppData({ app: {}, pagesData: [] })).toThrow(/4\.12\.0 is too old/)
+        expect(() => plugin.getAppData({ app: {}, pagesData: [] })).toThrow(
+            /^plugin-feed: @nera-static\/core 4\.12\.0 is too old; it needs >= 4\.13\.0 \(the getAssets hook\)\./,
+        )
     })
 })
 

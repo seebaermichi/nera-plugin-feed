@@ -1,14 +1,26 @@
+// The plugin's config: config/feed.yaml in the site, every key optional, and
+// where the plugin keeps the files it hands to core. The readers of
+// @nera-static/plugin-utils/config merge the file over defaults() key by key and
+// warn about an unknown key or a bad value, which then keeps its default rather
+// than failing the build.
 import path from 'node:path'
-import { getConfig } from '@nera-static/plugin-utils'
-import { trimOrigin } from './urls.js'
-import { warn as consoleWarn } from './warn.js'
+import { createConfigReader, loadPluginConfig } from '@nera-static/plugin-utils/config'
+import { isPlainObject, isText } from '@nera-static/plugin-utils/values'
 
-// `config/feed.yaml` is optional and every key has a default (ROADMAP D10
-// and "Configuration"). `getConfig` returns `{}` for a missing file, so each
-// key gets its own JS fallback here. A key with a bad value warns and falls
-// back to its default rather than failing the build.
+/** The config file's name in the site's config folder, without `.yaml`. */
+export const CONFIG_NAME = 'feed'
 
-/** The values of `format`, and the feed formats each one writes (D6). */
+/** The config file as the site owner knows it, the prefix of every config warning. */
+export const CONFIG_FILE = `config/${CONFIG_NAME}.yaml`
+
+/**
+ * The plugin's cache folder, relative to the site root: each language's feed
+ * is written here, and core copies it into `public/` through `getAssets` (a
+ * plugin runs before core empties `public/`).
+ */
+export const CACHE_DIR = path.join('.nera-cache', 'feed')
+
+/** The values of `format`, and the feed formats each one writes. */
 export const FORMATS = {
     atom: ['atom'],
     rss: ['rss'],
@@ -17,67 +29,54 @@ export const FORMATS = {
 
 const CONTENT_MODES = ['full', 'summary']
 
-export function defaults() {
-    return {
-        format: 'atom',
-        layouts: ['pages/post.pug'],
-        include: [],
-        exclude: [],
-        limit: 20,
-        content: 'full',
-        title: null,
-        subtitle: null,
-        author: null,
-    }
-}
+const DEFAULTS = Object.freeze({
+    format: 'atom',
+    layouts: ['pages/post.pug'],
+    include: [],
+    exclude: [],
+    limit: 20,
+    content: 'full',
+    title: null,
+    subtitle: null,
+    author: null,
+})
 
-const isPlainObject = (value) =>
-    value !== null && typeof value === 'object' && !Array.isArray(value)
-
-const nonEmptyString = (value) => typeof value === 'string' && value.trim() !== ''
-
-const show = (value) => JSON.stringify(value)
-
-// A list of non-empty strings; a single string is a one-item list.
-const readList = (key) => (value, fallback, warn) => {
+// A list of non-empty strings, trimmed; a single string is a one-item list.
+// Entries that are not non-empty strings are dropped with one warning.
+const readList = (key) => (value, current, reader) => {
     const list = typeof value === 'string' ? [value] : value
-    if (!Array.isArray(list)) return bad(warn, key, value, fallback)
-    const items = list.filter(nonEmptyString).map((item) => item.trim())
+    if (!Array.isArray(list)) return reader.bad(key, value, current)
+    const items = list.filter(isText).map((item) => item.trim())
     if (items.length !== list.length) {
-        warn(`config/feed.yaml: ignoring ${key} entries that are not non-empty strings`)
+        reader.warn(`ignoring ${key} entries that are not non-empty strings`)
     }
     return items
 }
 
-const readChoice = (key, choices) => (value, fallback, warn) =>
-    choices.includes(value) ? value : bad(warn, key, value, fallback)
+const readChoice = (key, choices) => (value, current, reader) =>
+    choices.includes(value) ? value : reader.bad(key, value, current)
 
-const readLimit = (value, fallback, warn) =>
-    Number.isInteger(value) && value >= 1 ? value : bad(warn, 'limit', value, fallback)
+const readLimit = (value, current, reader) =>
+    Number.isInteger(value) && value >= 1 ? value : reader.bad('limit', value, current)
 
-// A string for every language, or a mapping language → string (D8). A
-// mapping's bad values are dropped; nothing usable left means no override.
-const readPerLanguage = (key) => (value, fallback, warn) => {
-    if (nonEmptyString(value)) return value.trim()
-    if (!isPlainObject(value)) return bad(warn, key, value, fallback)
-    const entries = Object.entries(value).filter(([, text]) => nonEmptyString(text))
+// A string for every language, or a mapping language → string. A mapping's
+// bad values are dropped with one warning; nothing usable left means no
+// override.
+const readPerLanguage = (key) => (value, current, reader) => {
+    if (isText(value)) return value.trim()
+    if (!isPlainObject(value)) return reader.bad(key, value, current)
+    const entries = Object.entries(value).filter(([, text]) => isText(text))
     if (entries.length !== Object.keys(value).length) {
-        warn(`config/feed.yaml: ignoring ${key} values that are not non-empty strings`)
+        reader.warn(`ignoring ${key} values that are not non-empty strings`)
     }
-    if (entries.length === 0) return fallback
+    if (entries.length === 0) return current
     return Object.fromEntries(entries.map(([lang, text]) => [lang, text.trim()]))
 }
 
-const readString = (key) => (value, fallback, warn) =>
-    nonEmptyString(value) ? value.trim() : bad(warn, key, value, fallback)
+const readString = (key) => (value, current, reader) =>
+    isText(value) ? value.trim() : reader.bad(key, value, current)
 
-function bad(warn, key, value, fallback) {
-    const using = fallback === null ? 'ignoring it' : `using ${show(fallback)}`
-    warn(`config/feed.yaml: invalid ${key} ${show(value)}, ${using}`)
-    return fallback
-}
-
-const readers = {
+const READERS = {
     format: readChoice('format', Object.keys(FORMATS)),
     layouts: readList('layouts'),
     include: readList('include'),
@@ -89,64 +88,32 @@ const readers = {
     author: readString('author'),
 }
 
+/** The full default config, a fresh copy on every call. */
+export function defaults() {
+    return structuredClone(DEFAULTS)
+}
+
 /**
- * Merge a raw config object over the defaults, key by key, with validation.
- * Pure apart from warnings, which go to `warn` (the plugin's console warning
- * by default; `getAppData` passes a no-op so each problem is reported once,
- * by `getAssets` — D9). `normalizeConfig({})` is the full default config.
- *
- * @param {object} raw parsed `config/feed.yaml`
- * @param {(message: string) => void} [warn]
+ * The config from a parsed config/feed.yaml: defaults() with every valid key
+ * of `raw` over it. Pure apart from warnings; `normalizeConfig({})` is the full
+ * default config.
+ * @param {unknown} raw the parsed file (`{}` when it is missing)
+ * @param {{ warn?: (message: string) => void }} [options] where warnings go
  * @returns {{ format: 'atom'|'rss'|'both', layouts: string[], include: string[],
  *   exclude: string[], limit: number, content: 'full'|'summary',
  *   title: string|object|null, subtitle: string|object|null, author: string|null }}
  */
-export function normalizeConfig(raw, warn = consoleWarn) {
-    const config = defaults()
-    if (raw === null || raw === undefined) return config
-    if (!isPlainObject(raw)) {
-        warn('config/feed.yaml: expected a mapping at the top level, using defaults')
-        return config
-    }
-
-    for (const [key, value] of Object.entries(raw)) {
-        const read = readers[key]
-        if (!read) {
-            warn(`config/feed.yaml: ignoring unknown key ${show(key)}`)
-            continue
-        }
-        // A key present but empty reads as null; treat it like an absent key.
-        if (value === null) continue
-        config[key] = read(value, config[key], warn)
-    }
-    return config
+export function normalizeConfig(raw, { warn } = {}) {
+    return createConfigReader({ file: CONFIG_FILE, defaults: DEFAULTS, readers: READERS, warn }).normalize(raw)
 }
 
-const configFile = (cwd, app, name) =>
-    path.resolve(cwd, app?.folders?.config || 'config', name)
-
 /**
- * Read and normalize the site's `config/feed.yaml`. Called inside the hooks,
- * not at module scope, so each build (and each test) sees the current file.
- * `app.folders.config` is honoured when set, like the rest of the pipeline.
- *
+ * The site's config: config/feed.yaml below `cwd`, in `app.folders.config`
+ * when the site moved its config folder. Called inside the hooks, not at
+ * module scope, so each build (and each test) sees the current file.
  * @param {{ cwd?: string, app?: object, warn?: (message: string) => void }} [options]
+ * @returns {ReturnType<typeof normalizeConfig>}
  */
 export function loadConfig({ cwd = process.cwd(), app, warn } = {}) {
-    return normalizeConfig(getConfig(configFile(cwd, app, 'feed.yaml')), warn)
-}
-
-/**
- * The site origin without trailing slashes (D2): `app.origin`, else
- * `app_origin` from `config/canonical-links.yaml` — plugin-sitemap's order.
- * '' when neither is set; the canonical-links file is only read when
- * `app.origin` is missing, and a missing file reads as `{}`.
- *
- * @param {{ cwd?: string, app?: object }} [options]
- */
-export function resolveOrigin({ cwd = process.cwd(), app } = {}) {
-    const own = trimOrigin(app?.origin)
-    if (own) return own
-    const canonical = getConfig(configFile(cwd, app, 'canonical-links.yaml'))
-    return trimOrigin(isPlainObject(canonical) ? canonical.app_origin : undefined)
+    return normalizeConfig(loadPluginConfig(CONFIG_NAME, { cwd, app }), { warn })
 }

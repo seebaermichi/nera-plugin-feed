@@ -5,17 +5,16 @@
 // `app.feeds`, the links the `feed-link.pug` partial renders. `getAssets`
 // sees the final pagesData, writes each language's feed to
 // `.nera-cache/feed/` and hands the files to core to copy into `public/`.
-// See ROADMAP.md for the decisions (D1–D10) behind each step.
 import fs from 'node:fs'
 import path from 'node:path'
-import { loadConfig, resolveOrigin } from './src/config.js'
+import { assertCoreVersion } from '@nera-static/plugin-utils/guard'
+import { createLogger } from '@nera-static/plugin-utils/log'
+import { resolveOrigin } from '@nera-static/plugin-utils/urls'
+import { CACHE_DIR, loadConfig } from './src/config.js'
 import { collectEntries, defaultLanguage } from './src/entries.js'
 import { buildFeeds, feedLinks } from './src/feeds.js'
-import { assertCoreVersion, coreVersion } from './src/guard.js'
-import { warn } from './src/warn.js'
 
-/** The plugin's cache folder, relative to the site root (D1). */
-export const CACHE_DIR = path.join('.nera-cache', 'feed')
+const log = createLogger('plugin-feed')
 
 const collect = (pagesData, app, config) => collectEntries(pagesData, {
     lang: app.lang,
@@ -28,9 +27,9 @@ const collect = (pagesData, app, config) => collectEntries(pagesData, {
 
 export function getAppData({ app = {}, pagesData = [] } = {}) {
     const cwd = process.cwd()
-    assertCoreVersion(coreVersion(cwd))
+    assertCoreVersion({ plugin: 'plugin-feed', cwd, from: import.meta.url })
     // Silent here: `getAssets` reads the same config and reports each
-    // problem once (D9).
+    // problem once.
     const config = loadConfig({ cwd, app, warn: () => {} })
     const origin = resolveOrigin({ cwd, app })
     if (!origin) return { ...app, feeds: {} }
@@ -47,7 +46,7 @@ export function getAppData({ app = {}, pagesData = [] } = {}) {
 }
 
 // Languages `app.feeds` links but `getAssets` writes no feed for, and the
-// other way round (D9): a plugin ordered after this one added or removed
+// other way round: a plugin ordered after this one added or removed
 // posts after `getAppData` ran.
 function reportMismatch(linked, written) {
     const missing = linked.filter((lang) => !written.includes(lang))
@@ -55,22 +54,22 @@ function reportMismatch(linked, written) {
     const fix = 'A plugin running after plugin-feed changed the posts; list ' +
         'plugin-feed under `end:` in config/plugin-order.yaml.'
     if (missing.length > 0) {
-        warn(
+        log.warn(
             `pages link a feed for ${missing.join(', ')}, but it has no entries, ` +
                 `so no feed was written. ${fix}`,
         )
     }
     if (unlinked.length > 0) {
-        warn(`a feed was written for ${unlinked.join(', ')}, but no page links it. ${fix}`)
+        log.warn(`a feed was written for ${unlinked.join(', ')}, but no page links it. ${fix}`)
     }
 }
 
 export function getAssets({ app = {}, pagesData = [] } = {}) {
     const cwd = process.cwd()
-    const config = loadConfig({ cwd, app })
+    const config = loadConfig({ cwd, app, warn: log.warn })
     const origin = resolveOrigin({ cwd, app })
     if (!origin) {
-        warn(
+        log.warn(
             'no site origin, so no feed was written. Set `origin` in ' +
                 'config/app.yaml (or `app_origin` in config/canonical-links.yaml).',
         )
@@ -79,20 +78,20 @@ export function getAssets({ app = {}, pagesData = [] } = {}) {
 
     const { groups, undated, badLanguage } = collect(pagesData, app, config)
     if (undated.length > 0) {
-        warn(
+        log.warn(
             `left out of the feed, because they have no valid date: ${undated.join(', ')}. ` +
                 'Set `date:` in their frontmatter (e.g. `date: 2026-10-14`).',
         )
     }
     if (badLanguage.length > 0) {
-        warn(
+        log.warn(
             'left out of the feed, because their language is not a language tag such as ' +
                 `en or pt-BR: ${badLanguage.join(', ')}. ` +
                 'Fix `lang` in their frontmatter or config/app.yaml.',
         )
     }
     if (groups.size === 0 && undated.length === 0 && badLanguage.length === 0) {
-        warn(
+        log.warn(
             'no page is a feed entry, so no feed was written. Entries are pages whose layout is one of ' +
                 `${config.layouts.map((layout) => `"${layout}"`).join(', ') || '(none)'}; ` +
                 'set `layouts` (or `include`) in config/feed.yaml to match your posts.',

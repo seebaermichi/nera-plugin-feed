@@ -24,16 +24,19 @@ limit: 20
 # full: the post's HTML as entry content; summary: description/lead only.
 content: full
 
-# Feed title, for every language or per language. Default: `name` in
+# Feed title, for every language or per language. Empty: `name` in
 # config/app.yaml.
-# title: My Blog
-# title:
+title:
+#   My Blog
+# or per language:
 #     en: My Blog
 #     de: Mein Blog
 
-# Feed subtitle, a string or per language. Default: the `app_description`
+# Feed subtitle, a string or per language. Empty: the `app_description`
 # translation of the language.
-# subtitle: Notes on things
+subtitle:
+#   Notes on things
 
-# The feed's author. Default: `name` in config/app.yaml.
-# author: Jane Doe
+# The feed's author. Empty: `name` in config/app.yaml.
+author:
+#   Jane Doe
