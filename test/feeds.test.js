@@ -121,6 +121,15 @@ describe('buildFeeds', () => {
         expect(files[3].xml).toContain('<language>en</language>')
     })
 
+    it('writes well-formed XML from a title with a control character', () => {
+        const config = { ...defaults(), format: 'both' }
+        const nasty = [{ content: '<p>x</p>', meta: { ...pagesData[0].meta, title: 'Bell\u0007 & <tab>' } }]
+        const { groups } = collectEntries(nasty, { lang: 'en', layouts: config.layouts })
+        const files = buildFeeds({ groups, defaultLang: 'en', pagesData: nasty, config, app: { name: 'Demo' }, origin })
+        for (const { xml } of files) expectWellFormed(xml)
+        expect(files[0].xml).toContain('<title>Bell &amp; &lt;tab&gt;</title>')
+    })
+
     it('writes nothing without groups', () => {
         expect(buildFeeds({ groups: new Map(), defaultLang: 'en', pagesData, config: defaults(), app: {}, origin })).toEqual([])
     })

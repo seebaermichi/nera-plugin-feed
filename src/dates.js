@@ -1,63 +1,25 @@
-// Entry dates (ROADMAP D4): only from authored frontmatter, never from
-// `createdAt` (core fills it from the file's birth time when the frontmatter
-// has none, and CI stamps every file the same). Formatted as RFC 3339 for
+// Entry dates for the feeds. They are read from authored frontmatter only
+// (`pageDate` of `@nera-static/plugin-utils/dates`), never from `createdAt`,
+// which core fills from the file's birth time. Formatted as RFC 3339 for
 // Atom and RFC 822 for RSS 2.0, both in UTC, so output does not depend on
-// the build machine's time zone.
+// the build machine's time zone. Atom needs a full date-time, so the shared
+// W3C format (date-only at midnight) does not fit here.
 
-// `YYYY-MM-DD`, optionally `T` or a space, `hh:mm`, optional `:ss` and
-// fraction, and an optional `Z` or `±hh:mm` offset.
-const DATE_STRING = new RegExp(
-    '^(\\d{4}-\\d{2}-\\d{2})' +
-    '(?:[T ](\\d{2}:\\d{2})(:\\d{2}(?:\\.\\d+)?)?\\s*(Z|[+-]\\d{2}:\\d{2})?)?$',
-)
-
-/** Frontmatter keys tried for the published date, in order. */
-export const PUBLISHED_KEYS = ['date', 'published']
-
-/** Frontmatter keys tried for the updated date, in order. */
-export const UPDATED_KEYS = ['updated', 'lastmod', 'updatedAt']
-
-const validDate = (date) => (Number.isNaN(date.getTime()) ? null : date)
+import { pageDate } from '@nera-static/plugin-utils/dates'
 
 /**
- * A frontmatter value as a `Date`, or null when it is not a usable date: a
- * valid `Date` (YAML's unquoted dates), or a string matching `DATE_STRING`.
- * A string without an offset is read as UTC, as YAML reads unquoted values.
- * A calendar date that does not exist (`2026-02-30`) is not usable.
+ * A page's updated date: the first usable key of `UPDATED_KEYS` (see
+ * `pageDate`), else `published` (the page's published date). An updated date
+ * before the published one is a typo, not an edit, so `published` wins then.
+ *
+ * @param {object} meta the page's `meta`
+ * @param {Date} published
+ * @param {{ warn?: (message: string) => void }} [options] gets a present
+ *   value that is not a date
+ * @returns {Date}
  */
-export function toDate(value) {
-    if (value instanceof Date) return validDate(value)
-    if (typeof value !== 'string') return null
-    const match = DATE_STRING.exec(value.trim())
-    if (!match) return null
-    const [, day, time = '00:00', seconds = ':00', zone = 'Z'] = match
-    const date = validDate(new Date(`${day}T${time}${seconds}${zone}`))
-    if (!date) return null
-    // `Date` rolls an impossible day over into the next month; refuse it.
-    const midnight = new Date(`${day}T00:00:00Z`)
-    return midnight.toISOString().slice(0, 10) === day ? date : null
-}
-
-const firstDate = (meta, keys) => {
-    for (const key of keys) {
-        const date = toDate(meta[key])
-        if (date) return date
-    }
-    return null
-}
-
-/** The published date: `date`, else `published`; null without either. */
-export function publishedDate(meta) {
-    return firstDate(meta, PUBLISHED_KEYS)
-}
-
-/**
- * The updated date: `updated`, else `lastmod`, else `updatedAt`, else
- * `published` (the page's published date). An updated date before the
- * published one is a typo, not an edit, so `published` wins then.
- */
-export function updatedDate(meta, published) {
-    const updated = firstDate(meta, UPDATED_KEYS)
+export function updatedDate(meta, published, { warn = () => {} } = {}) {
+    const updated = pageDate(meta, 'updated', { warn })
     return updated && updated > published ? updated : published
 }
 

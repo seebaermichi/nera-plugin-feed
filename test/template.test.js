@@ -41,6 +41,12 @@ describe('views/feed-link.pug', () => {
         expect(render({ app: { feeds }, meta: {} })).toBe(both)
     })
 
+    it('trims the language and treats a blank one as absent', () => {
+        const de = '<link rel="alternate" type="application/atom+xml" href="/de/feed.xml" title="Demo &quot;DE&quot; &amp; Co">'
+        expect(render({ app: { lang: 'en', feeds }, meta: { lang: ' de ' } })).toBe(de)
+        expect(render({ app: { lang: ' de ', feeds }, meta: { lang: ' ' } })).toBe(de)
+    })
+
     it('renders nothing for a language without a feed, or without app.feeds', () => {
         expect(render({ app: { lang: 'en', feeds }, meta: { lang: 'fr' } })).toBe('')
         expect(render({ app: { lang: 'en' }, meta: {} })).toBe('')

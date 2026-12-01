@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { collectEntries, defaultLanguage, isCandidate, isLanguageTag, pageLanguage } from '../src/entries.js'
+import { captureConsole } from '@nera-static/test-utils'
+import { collectEntries, isCandidate, isLanguageTag } from '../src/entries.js'
 
 const POST = 'pages/post.pug'
 const pageData = (href, extra = {}, content = `<p>${href}</p>`) =>
@@ -11,14 +12,6 @@ describe('languages', () => {
     it('accepts language tags only', () => {
         for (const tag of ['en', 'de', 'pt-BR', 'zh-Hant-TW', 'EN']) expect(isLanguageTag(tag)).toBe(true)
         for (const tag of ['', 'en_US', '../x', 'de/at', 'a-', 'toolongtag', 1, null]) expect(isLanguageTag(tag)).toBe(false)
-    })
-
-    it('defaults to app.lang, else en; a page to its meta.lang, else the default', () => {
-        expect(defaultLanguage({ lang: 'de' })).toBe('de')
-        expect(defaultLanguage({})).toBe('en')
-        expect(defaultLanguage(undefined)).toBe('en')
-        expect(pageLanguage({ lang: 'fr' }, 'de')).toBe('fr')
-        expect(pageLanguage({ lang: '' }, 'de')).toBe('de')
     })
 })
 
@@ -35,6 +28,8 @@ describe('isCandidate', () => {
         expect(isCandidate({ href: '/a.html' }, { include: ['*'] })).toBe(false)
         expect(isCandidate(meta({ href: '' }), { layouts: [POST] })).toBe(false)
         expect(isCandidate(meta({ href: 42 }), { layouts: [POST] })).toBe(false)
+        expect(isCandidate(meta({ href: '  ' }), { include: ['*'] })).toBe(false)
+        expect(isCandidate(meta({ layout: ' ' }), { layouts: [' '] })).toBe(false)
         expect(isCandidate(undefined, { layouts: [POST] })).toBe(false)
     })
 
@@ -59,6 +54,17 @@ describe('collectEntries', () => {
         expect(hrefs(groups.get('en'))).toEqual(['/a.html', '/b.html'])
     })
 
+    it('trims languages and treats a blank one as absent', () => {
+        const { groups } = collectEntries([
+            pageData('/de/a.html', { lang: ' de ' }),
+            pageData('/de/b.html', { lang: 'de' }),
+            pageData('/a.html', { lang: '  ' }),
+        ], { ...options, lang: ' en ' })
+        expect([...groups.keys()]).toEqual(['de', 'en'])
+        expect(hrefs(groups.get('de'))).toEqual(['/de/a.html', '/de/b.html'])
+        expect(hrefs(groups.get('en'))).toEqual(['/a.html'])
+    })
+
     it('sorts newest first, ties by href, and caps at limit', () => {
         const { groups } = collectEntries([
             pageData('/old.html', { date: '2025-01-01' }),
@@ -80,6 +86,36 @@ describe('collectEntries', () => {
         expect(result.undated).toEqual(['/a.html', '/c.html', '/z.html'])
         expect(result.badLanguage).toEqual(['/x.html'])
         expect(hrefs(result.groups.get('en'))).toEqual(['/ok.html'])
+    })
+
+    it('warns about a date value that is not a date, then lists the page as undated', () => {
+        const warnings = []
+        const result = collectEntries([
+            pageData('/feb.html', { date: '2026-02-30' }),
+            pageData('/none.html', { date: undefined }),
+            pageData('/ok.html', { updated: 'later' }),
+        ], { ...options, warn: (message) => warnings.push(message) })
+        expect(result.undated).toEqual(['/feb.html', '/none.html'])
+        expect(hrefs(result.groups.get('en'))).toEqual(['/ok.html'])
+        expect(warnings).toEqual([
+            '/feb.html: ignoring date "2026-02-30", expected a date like 2026-10-01 or 2026-10-01T09:30:00Z',
+            '/ok.html: ignoring updated "later", expected a date like 2026-10-01 or 2026-10-01T09:30:00Z',
+        ])
+    })
+
+    it('reads datePublished and dateModified', () => {
+        const { groups } = collectEntries([
+            pageData('/a.html', { date: undefined, datePublished: '2026-10-02', dateModified: '2026-10-06' }),
+        ], options)
+        const [entry] = groups.get('en')
+        expect(entry.published.toISOString()).toBe('2026-10-02T00:00:00.000Z')
+        expect(entry.updated.toISOString()).toBe('2026-10-06T00:00:00.000Z')
+    })
+
+    it('is silent without a warn option', () => {
+        const messages = captureConsole('warn')
+        collectEntries([pageData('/a.html', { date: 'soon' })], options)
+        expect(messages()).toEqual([])
     })
 
     it('keeps the first of duplicate hrefs and carries dates and content', () => {

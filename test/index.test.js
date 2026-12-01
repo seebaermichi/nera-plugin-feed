@@ -112,6 +112,7 @@ describe('getAssets', () => {
     it('warns once about undated pages and pages with a bad language', () => {
         plugin.getAssets({ app, pagesData: [post('/a.html'), post('/b.html', { date: undefined }), post('/c.html', { date: 'soon' }), post('/x.html', { lang: 'x_y' })] })
         expect(messages()).toEqual([
+            '⚠️ plugin-feed: /c.html: ignoring date "soon", expected a date like 2026-10-01 or 2026-10-01T09:30:00Z',
             '⚠️ plugin-feed: left out of the feed, because they have no valid date: /b.html, /c.html. ' +
                 'Set `date:` in their frontmatter (e.g. `date: 2026-10-14`).',
             '⚠️ plugin-feed: left out of the feed, because their language is not a language tag such as ' +

@@ -1,9 +1,9 @@
-// The Atom 1.0 serializer (RFC 4287; ROADMAP D6 and "XML shapes"). Pure:
-// a resolved feed in, the XML string out. Every value is escaped here, so
-// callers pass plain text and absolute, unescaped URLs.
+// The Atom 1.0 serializer (RFC 4287). Pure: a resolved feed in, the XML
+// string out. Every value is escaped here, so callers pass plain text and
+// absolute, unescaped URLs.
 
+import { escapeXml } from '@nera-static/plugin-utils/html'
 import { rfc3339 } from './dates.js'
-import { escapeXml } from './urls.js'
 
 const NAMESPACE = 'http://www.w3.org/2005/Atom'
 
@@ -41,7 +41,7 @@ function entryLines(entry) {
 /**
  * The Atom XML of one language's feed. The feed's `<updated>` is the newest
  * entry's updated date, never the build time, so the same site gives a
- * byte-identical file (D4).
+ * byte-identical file.
  *
  * @param {{ lang: string, title: string, subtitle?: string, author: string,
  *   selfUrl: string, homeUrl: string, entries: Array<{ url: string,

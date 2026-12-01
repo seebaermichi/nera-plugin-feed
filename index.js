@@ -8,21 +8,23 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { assertCoreVersion } from '@nera-static/plugin-utils/guard'
+import { siteLang } from '@nera-static/plugin-utils/lang'
 import { createLogger } from '@nera-static/plugin-utils/log'
 import { resolveOrigin } from '@nera-static/plugin-utils/urls'
 import { CACHE_DIR, loadConfig } from './src/config.js'
-import { collectEntries, defaultLanguage } from './src/entries.js'
+import { collectEntries } from './src/entries.js'
 import { buildFeeds, feedLinks } from './src/feeds.js'
 
 const log = createLogger('plugin-feed')
 
-const collect = (pagesData, app, config) => collectEntries(pagesData, {
+const collect = (pagesData, app, config, warn) => collectEntries(pagesData, {
     lang: app.lang,
     robots: app.robots,
     layouts: config.layouts,
     include: config.include,
     exclude: config.exclude,
     limit: config.limit,
+    warn,
 })
 
 export function getAppData({ app = {}, pagesData = [] } = {}) {
@@ -34,10 +36,10 @@ export function getAppData({ app = {}, pagesData = [] } = {}) {
     const origin = resolveOrigin({ cwd, app })
     if (!origin) return { ...app, feeds: {} }
 
-    const { groups } = collect(pagesData, app, config)
+    const { groups } = collect(pagesData, app, config, () => {})
     const feeds = feedLinks({
         languages: [...groups.keys()],
-        defaultLang: defaultLanguage(app),
+        defaultLang: siteLang(app),
         config,
         app,
         origin,
@@ -76,7 +78,7 @@ export function getAssets({ app = {}, pagesData = [] } = {}) {
         return []
     }
 
-    const { groups, undated, badLanguage } = collect(pagesData, app, config)
+    const { groups, undated, badLanguage } = collect(pagesData, app, config, log.warn)
     if (undated.length > 0) {
         log.warn(
             `left out of the feed, because they have no valid date: ${undated.join(', ')}. ` +
@@ -107,7 +109,7 @@ export function getAssets({ app = {}, pagesData = [] } = {}) {
     fs.rmSync(cacheDir, { recursive: true, force: true })
     const files = buildFeeds({
         groups,
-        defaultLang: defaultLanguage(app),
+        defaultLang: siteLang(app),
         pagesData,
         config,
         app,

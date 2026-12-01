@@ -1,23 +1,24 @@
-// From entries to feed files and links (ROADMAP D5, D7–D9): output paths
-// per language and format, feed titles and authors, entry view models, and
-// the `app.feeds` links. Pure: the hooks pass the normalized config, the
-// resolved origin and core's `app`/`pagesData`.
+// From entries to feed files and links: output paths per language and
+// format, feed titles and authors, entry view models, and the `app.feeds`
+// links. Pure: the hooks pass the normalized config, the resolved origin and
+// core's `app`/`pagesData`.
 
+import { localize } from '@nera-static/plugin-utils/lang'
+import { isRenderedPage } from '@nera-static/plugin-utils/pages'
+import { joinUrl } from '@nera-static/plugin-utils/urls'
+import { textOr } from '@nera-static/plugin-utils/values'
 import { ATOM_TYPE, buildAtom } from './atom.js'
 import { absolutizeContent } from './content.js'
 import { FORMATS } from './config.js'
 import { RSS_TYPE, buildRss } from './rss.js'
-import { joinUrl } from './urls.js'
 
 const FILES = {
     atom: { file: 'feed.xml', type: ATOM_TYPE, build: buildAtom },
     rss: { file: 'rss.xml', type: RSS_TYPE, build: buildRss },
 }
 
-const nonEmptyString = (value) => typeof value === 'string' && value.trim() !== ''
-
 /**
- * A feed's path relative to `public/` (D5): `feed.xml`/`rss.xml` for the
+ * A feed's path relative to `public/`: `feed.xml`/`rss.xml` for the
  * default language, `<lang>/feed.xml`/`<lang>/rss.xml` for the others.
  */
 export function feedPath(lang, defaultLang, format) {
@@ -26,49 +27,45 @@ export function feedPath(lang, defaultLang, format) {
 }
 
 /**
- * The logical href of a language's home page (D8): its index page when that
+ * The logical href of a language's home page: its index page when that
  * is rendered (`/index.html`, `/de/index.html`), else its folder (`/`,
  * `/de/`).
  */
 export function homeHref(lang, defaultLang, pagesData = []) {
     const folder = lang === defaultLang ? '/' : `/${lang}/`
     const index = `${folder}index.html`
-    const rendered = pagesData.some((page) => page?.meta?.layout && page.meta.href === index)
+    const rendered = pagesData.some((page) => isRenderedPage(page?.meta) && page.meta.href === index)
     return rendered ? index : folder
 }
 
-// A `title`/`subtitle` config value for `lang`: the string itself, or the
-// mapping's value for that language.
-const forLanguage = (value, lang) =>
-    typeof value === 'string' ? value : (value && value[lang]) || null
-
-/** The feed title (D8): config `title`, else `app.name`, else the origin's host. */
+/**
+ * The feed title: config `title` (a string, or its entry for `lang`), else
+ * `app.name`, else the origin's host.
+ */
 export function feedTitle({ config, app, lang, origin }) {
-    const own = forLanguage(config.title, lang)
+    const own = localize(config.title, lang)
     if (own) return own
-    if (nonEmptyString(app?.name)) return app.name.trim()
-    return origin.replace(/^[a-z][a-z0-9+.-]*:\/\//i, '')
+    return textOr(app?.name) ?? origin.replace(/^[a-z][a-z0-9+.-]*:\/\//i, '')
 }
 
 /**
- * The feed subtitle (D8): config `subtitle`, else the language's
- * `app_description` translation, else null.
+ * The feed subtitle: config `subtitle` (a string, or its entry for `lang`),
+ * else the language's `app_description` translation, else null.
  */
 export function feedSubtitle({ config, app, lang }) {
-    const own = forLanguage(config.subtitle, lang)
+    const own = localize(config.subtitle, lang)
     if (own) return own
-    const translated = app?.translations?.[lang]?.app_description
-    return nonEmptyString(translated) ? translated.trim() : null
+    return textOr(app?.translations?.[lang]?.app_description, null)
 }
 
-/** The feed author (D8): config `author`, else `app.name`, else the title. */
+/** The feed author: config `author`, else `app.name`, else the title. */
 export function feedAuthor({ config, app, title }) {
     if (config.author) return config.author
-    return nonEmptyString(app?.name) ? app.name.trim() : title
+    return textOr(app?.name, title)
 }
 
 /**
- * A page's tags as categories (D8): a list of strings or a comma-separated
+ * A page's tags as categories: a list of strings or a comma-separated
  * string, trimmed, empty values and duplicates dropped, in the order written.
  */
 export function entryTags(meta) {
@@ -78,10 +75,8 @@ export function entryTags(meta) {
     return [...new Set(tags.filter((tag) => tag !== ''))]
 }
 
-const trimmedOrNull = (value) => (nonEmptyString(value) ? value.trim() : null)
-
 /**
- * The view model of one entry for the serializers (D7, D8): absolute URL,
+ * The view model of one entry for the serializers: absolute URL,
  * title, dates, author, tags, the summary (`description`, else `lead`) and
  * the HTML with absolute URLs (null with `content: summary`).
  */
@@ -89,18 +84,18 @@ export function entryView(entry, { origin, basePath, content }) {
     const { meta, href } = entry
     return {
         url: joinUrl(origin, basePath, href),
-        title: trimmedOrNull(meta.title) || href,
+        title: textOr(meta.title, href),
         published: entry.published,
         updated: entry.updated,
-        author: trimmedOrNull(meta.author),
+        author: textOr(meta.author, null),
         tags: entryTags(meta),
-        summary: trimmedOrNull(meta.description) || trimmedOrNull(meta.lead),
+        summary: textOr(meta.description) ?? textOr(meta.lead, null),
         html: content === 'summary' ? null : absolutizeContent(entry.content, { origin, basePath, href }),
     }
 }
 
 /**
- * `app.feeds` (D9): language → the feeds of that language, each `{ format,
+ * `app.feeds`: language → the feeds of that language, each `{ format,
  * type, href, url, title }`, Atom before RSS. `href` is root-relative with
  * base_path (core's HTML rewrite leaves such a value alone), `url` absolute.
  *

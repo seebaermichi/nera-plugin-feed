@@ -1,11 +1,10 @@
-// The RSS 2.0 serializer (ROADMAP D6, D7 and "XML shapes"). Pure: the same
-// resolved feed as `buildAtom` in, the XML string out. `<description>` is
-// the summary (else the full HTML), `content:encoded` the full HTML, and the
-// item author goes into `dc:creator`, because RSS's own `<author>` must be
-// an e-mail address (D8).
+// The RSS 2.0 serializer. Pure: the same resolved feed as `buildAtom` in,
+// the XML string out. `<description>` is the summary (else the full HTML),
+// `content:encoded` the full HTML, and the item author goes into
+// `dc:creator`, because RSS's own `<author>` must be an e-mail address.
 
+import { escapeXml } from '@nera-static/plugin-utils/html'
 import { rfc822 } from './dates.js'
-import { escapeXml } from './urls.js'
 
 const NAMESPACES = [
     'xmlns:atom="http://www.w3.org/2005/Atom"',
@@ -20,7 +19,7 @@ const text = (indent, name, value) => `${indent}<${name}>${escapeXml(value)}</${
 
 // Plain text (not HTML) in an element RSS readers may treat as HTML:
 // `&` and `<` as hexadecimal character references, as the RSS Best
-// Practices Profile asks and the W3C Feed Validator checks (D7).
+// Practices Profile asks and the W3C Feed Validator checks.
 const plain = (indent, name, value) => `${indent}<${name}>${escapeXml(value)
     .replace(/&amp;/g, '&#x26;')
     .replace(/&lt;/g, '&#x3C;')}</${name}>`
@@ -45,7 +44,7 @@ function itemLines(entry) {
 /**
  * The RSS 2.0 XML of one language's feed (see `buildAtom` for `feed`).
  * `<lastBuildDate>` is the newest entry's updated date, never the build
- * time (D4). The channel `<description>` RSS requires is the subtitle, else
+ * time. The channel `<description>` RSS requires is the subtitle, else
  * the title.
  *
  * @param {object} feed

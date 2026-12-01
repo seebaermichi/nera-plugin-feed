@@ -39,7 +39,12 @@ describe('absolutizeSrcset', () => {
         expect(absolutizeSrcset('/a.png 1x, b.png 2x', base))
             .toBe('https://example.com/a.png 1x, https://example.com/blog/2026/b.png 2x')
         expect(absolutizeSrcset(' /a-400.webp 400w ,/a-800.webp  800w,', sub))
-            .toBe('https://example.com/sub/a-400.webp 400w, https://example.com/sub/a-800.webp 800w')
+            .toBe(' https://example.com/sub/a-400.webp 400w ,https://example.com/sub/a-800.webp  800w,')
+    })
+
+    it('keeps a URL with a comma whole', () => {
+        expect(absolutizeSrcset('/img.php?w=400,h=300 1x, /b.png 2x', base))
+            .toBe('https://example.com/img.php?w=400,h=300 1x, https://example.com/b.png 2x')
     })
 })
 
