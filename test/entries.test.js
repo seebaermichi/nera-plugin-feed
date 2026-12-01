@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { collectEntries, defaultLanguage, isCandidate, isLanguageTag, pageLanguage } from '../src/entries.js'
 
 const POST = 'pages/post.pug'
-const page = (href, extra = {}, content = `<p>${href}</p>`) =>
+const pageData = (href, extra = {}, content = `<p>${href}</p>`) =>
     ({ content, meta: { layout: POST, href, date: '2026-10-01', ...extra } })
 const options = { lang: 'en', layouts: [POST] }
 const hrefs = (entries) => entries.map((entry) => entry.href)
@@ -50,10 +50,10 @@ describe('isCandidate', () => {
 describe('collectEntries', () => {
     it('groups by language, languages in string order', () => {
         const { groups } = collectEntries([
-            page('/de/a.html', { lang: 'de' }),
-            page('/a.html'),
-            page('/fr/a.html', { lang: 'fr' }),
-            page('/b.html', { lang: 'en' }),
+            pageData('/de/a.html', { lang: 'de' }),
+            pageData('/a.html'),
+            pageData('/fr/a.html', { lang: 'fr' }),
+            pageData('/b.html', { lang: 'en' }),
         ], options)
         expect([...groups.keys()]).toEqual(['de', 'en', 'fr'])
         expect(hrefs(groups.get('en'))).toEqual(['/a.html', '/b.html'])
@@ -61,21 +61,21 @@ describe('collectEntries', () => {
 
     it('sorts newest first, ties by href, and caps at limit', () => {
         const { groups } = collectEntries([
-            page('/old.html', { date: '2025-01-01' }),
-            page('/b.html', { date: '2026-10-01' }),
-            page('/a.html', { date: '2026-10-01' }),
-            page('/new.html', { date: new Date('2026-10-02T08:00:00Z') }),
+            pageData('/old.html', { date: '2025-01-01' }),
+            pageData('/b.html', { date: '2026-10-01' }),
+            pageData('/a.html', { date: '2026-10-01' }),
+            pageData('/new.html', { date: new Date('2026-10-02T08:00:00Z') }),
         ], { ...options, limit: 3 })
         expect(hrefs(groups.get('en'))).toEqual(['/new.html', '/a.html', '/b.html'])
     })
 
     it('reports undated and bad-language pages in href order and leaves them out', () => {
         const result = collectEntries([
-            page('/z.html', { date: undefined }),
-            page('/a.html', { date: 'tomorrow' }),
-            page('/c.html', { date: undefined, createdAt: new Date() }),
-            page('/x.html', { lang: 'en_US' }),
-            page('/ok.html'),
+            pageData('/z.html', { date: undefined }),
+            pageData('/a.html', { date: 'tomorrow' }),
+            pageData('/c.html', { date: undefined, createdAt: new Date() }),
+            pageData('/x.html', { lang: 'en_US' }),
+            pageData('/ok.html'),
         ], options)
         expect(result.undated).toEqual(['/a.html', '/c.html', '/z.html'])
         expect(result.badLanguage).toEqual(['/x.html'])
@@ -84,8 +84,8 @@ describe('collectEntries', () => {
 
     it('keeps the first of duplicate hrefs and carries dates and content', () => {
         const { groups } = collectEntries([
-            page('/a.html', { title: 'First', updated: '2026-10-05' }),
-            page('/a.html', { title: 'Second' }),
+            pageData('/a.html', { title: 'First', updated: '2026-10-05' }),
+            pageData('/a.html', { title: 'Second' }),
             { meta: { layout: POST, href: '/b.html', date: '2026-09-01' } },
         ], options)
         const [a, b] = groups.get('en')
@@ -98,7 +98,7 @@ describe('collectEntries', () => {
 
     it('uses the defaults and survives missing input', () => {
         expect(collectEntries(undefined).groups.size).toBe(0)
-        const { groups } = collectEntries([page('/a.html')], { layouts: [POST] })
+        const { groups } = collectEntries([pageData('/a.html')], { layouts: [POST] })
         expect([...groups.keys()]).toEqual(['en'])
     })
 })

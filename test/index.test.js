@@ -1,28 +1,24 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { captureConsole, useSiteCwd, writeFiles } from '@nera-static/test-utils'
 import * as plugin from '../index.js'
-import { expectWellFormed, tempDir, write } from './helpers.js'
+import { expectWellFormed } from './helpers.js'
 
 const post = (href, extra = {}) =>
     ({ content: '<p>Hi</p>', meta: { layout: 'pages/post.pug', href, date: '2026-10-01', ...extra } })
 
 const app = { name: 'Demo', lang: 'en', origin: 'https://example.com/' }
 
-let warn
+let messages
 let cwd
 
+// A fresh site dir as process.cwd() and a silenced console.warn per test;
+// both are restored after each test by the canonical vitest config.
 beforeEach(() => {
-    warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    cwd = tempDir()
-    vi.spyOn(process, 'cwd').mockReturnValue(cwd)
+    messages = captureConsole('warn')
+    cwd = useSiteCwd()
 })
-
-afterEach(() => {
-    vi.restoreAllMocks()
-})
-
-const messages = () => warn.mock.calls.map((call) => call.join(' '))
 
 describe('plugin hooks', () => {
     it('exports the synchronous hooks core calls', () => {
@@ -33,8 +29,10 @@ describe('plugin hooks', () => {
     })
 
     it('getAppData throws when the site runs a core without getAssets', () => {
-        write(path.join(cwd, 'package.json'), '{}')
-        write(path.join(cwd, 'node_modules/@nera-static/core/package.json'), '{"name":"@nera-static/core","version":"4.12.0"}')
+        writeFiles(cwd, {
+            'package.json': '{}',
+            'node_modules/@nera-static/core/package.json': '{"name":"@nera-static/core","version":"4.12.0"}',
+        })
         expect(() => plugin.getAppData({ app: {}, pagesData: [] })).toThrow(/4\.12\.0 is too old/)
     })
 })
@@ -50,14 +48,14 @@ describe('getAppData', () => {
                 en: [{ format: 'atom', type: 'application/atom+xml', href: '/feed.xml', url: 'https://example.com/feed.xml', title: 'Demo' }],
             },
         })
-        expect(warn).not.toHaveBeenCalled()
+        expect(messages()).toEqual([])
     })
 
     it('links no feed without an origin, and never warns (getAssets does)', () => {
-        write(path.join(cwd, 'config/feed.yaml'), 'format: nonsense\n')
+        writeFiles(cwd, { 'config/feed.yaml': 'format: nonsense\n' })
         expect(plugin.getAppData({ app: { lang: 'en' }, pagesData: [post('/a.html')] }).feeds).toEqual({})
         expect(plugin.getAppData({ app, pagesData: [post('/a.html')] }).feeds.en).toHaveLength(1)
-        expect(warn).not.toHaveBeenCalled()
+        expect(messages()).toEqual([])
     })
 
     it('works without arguments', () => {
@@ -74,13 +72,13 @@ describe('getAssets', () => {
             { from: path.join(cache, 'feed.xml'), to: 'feed.xml' },
         ])
         for (const { from } of result) expectWellFormed(fs.readFileSync(from, 'utf-8'))
-        expect(warn).not.toHaveBeenCalled()
+        expect(messages()).toEqual([])
     })
 
     it('writes RSS with format: rss and both with format: both', () => {
-        write(path.join(cwd, 'config/feed.yaml'), 'format: rss\n')
+        writeFiles(cwd, { 'config/feed.yaml': 'format: rss\n' })
         expect(plugin.getAssets({ app, pagesData: [post('/a.html')] }).map((entry) => entry.to)).toEqual(['rss.xml'])
-        write(path.join(cwd, 'config/feed.yaml'), 'format: both\n')
+        writeFiles(cwd, { 'config/feed.yaml': 'format: both\n' })
         expect(plugin.getAssets({ app, pagesData: [post('/a.html')] }).map((entry) => entry.to)).toEqual(['feed.xml', 'rss.xml'])
     })
 
@@ -100,7 +98,7 @@ describe('getAssets', () => {
     })
 
     it('takes the origin from config/canonical-links.yaml', () => {
-        write(path.join(cwd, 'config/canonical-links.yaml'), 'app_origin: https://example.org\n')
+        writeFiles(cwd, { 'config/canonical-links.yaml': 'app_origin: https://example.org\n' })
         const [entry] = plugin.getAssets({ app: { lang: 'en' }, pagesData: [post('/a.html')] })
         expect(fs.readFileSync(entry.from, 'utf-8')).toContain('<id>https://example.org/a.html</id>')
     })
@@ -124,7 +122,7 @@ describe('getAssets', () => {
     })
 
     it('reports config problems', () => {
-        write(path.join(cwd, 'config/feed.yaml'), 'limit: many\n')
+        writeFiles(cwd, { 'config/feed.yaml': 'limit: many\n' })
         plugin.getAssets({ app, pagesData: [post('/a.html')] })
         expect(messages()).toEqual(['⚠️ plugin-feed: config/feed.yaml: invalid limit "many", using 20'])
     })

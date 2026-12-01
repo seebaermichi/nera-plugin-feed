@@ -1,17 +1,13 @@
-import { execFileSync } from 'node:child_process'
-import fs from 'node:fs'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import pug from 'pug'
 import { describe, expect, it } from 'vitest'
-import { tempDir, write } from './helpers.js'
+import { publishTemplateSuite } from '@nera-static/test-utils'
 
 // The `<link rel="alternate">` partial (ROADMAP D9 / slice 5), rendered with
 // pug the way core renders a layout that includes it, and published with
 // the package's `bin/publish-template.js`.
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const partial = path.join(root, 'views/feed-link.pug')
+const root = path.resolve(import.meta.dirname, '..')
 
 // Rendered inside a `doctype html` layout's head, as a site uses it (pug
 // writes void elements as `<link …>` only under the HTML doctype); returns
@@ -51,26 +47,10 @@ describe('views/feed-link.pug', () => {
     })
 })
 
-describe('bin/publish-template.js', () => {
-    const publish = (cwd, ...args) => execFileSync(process.execPath, [path.join(root, 'bin/publish-template.js'), ...args], {
-        cwd,
-        encoding: 'utf-8',
-    })
-
-    it('copies the partial to views/vendor/plugin-feed/ and keeps an edited copy', () => {
-        const site = tempDir()
-        write(path.join(site, 'package.json'), '{"name":"site"}')
-        write(path.join(site, 'config/app.yaml'), 'lang: en\n')
-        fs.mkdirSync(path.join(site, 'pages'))
-
-        publish(site)
-        const published = path.join(site, 'views/vendor/plugin-feed/feed-link.pug')
-        expect(fs.readFileSync(published, 'utf-8')).toBe(fs.readFileSync(partial, 'utf-8'))
-
-        fs.writeFileSync(published, '//- mine\n')
-        publish(site)
-        expect(fs.readFileSync(published, 'utf-8')).toBe('//- mine\n')
-        publish(site, '--force')
-        expect(fs.readFileSync(published, 'utf-8')).toBe(fs.readFileSync(partial, 'utf-8'))
-    })
+// Publishing, skipping an edited copy, `--force`, refusing outside a Nera
+// project and a themed site, each in a fresh temp project.
+publishTemplateSuite({
+    root,
+    pluginName: 'plugin-feed',
+    templates: ['feed-link.pug'],
 })

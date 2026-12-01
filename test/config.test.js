@@ -1,31 +1,25 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach } from 'vitest'
 import { getConfig } from '@nera-static/plugin-utils'
+import { captureConsole, tempDir, writeFiles } from '@nera-static/test-utils'
 import { defaults, loadConfig, normalizeConfig, resolveOrigin } from '../src/config.js'
-import { tempDir, write } from './helpers.js'
 
-const packagedConfig = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../config/feed.yaml')
+const packagedConfig = path.resolve(import.meta.dirname, '../config/feed.yaml')
 
-let warn
+// console.warn silenced per test, restored by the canonical vitest config.
+let messages
 
 beforeEach(() => {
-    warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    messages = captureConsole('warn')
 })
-
-afterEach(() => {
-    vi.restoreAllMocks()
-})
-
-const messages = () => warn.mock.calls.map((call) => call.join(' '))
 
 describe('normalizeConfig', () => {
     it('returns the defaults for an empty or missing config', () => {
         expect(normalizeConfig({})).toEqual(defaults())
         expect(normalizeConfig(null)).toEqual(defaults())
         expect(normalizeConfig(undefined)).toEqual(defaults())
-        expect(warn).not.toHaveBeenCalled()
+        expect(messages()).toEqual([])
     })
 
     it('defaults match the ROADMAP configuration and the packaged config/feed.yaml', () => {
@@ -41,7 +35,7 @@ describe('normalizeConfig', () => {
             author: null,
         })
         expect(normalizeConfig(getConfig(packagedConfig))).toEqual(defaults())
-        expect(warn).not.toHaveBeenCalled()
+        expect(messages()).toEqual([])
     })
 
     it('takes valid values', () => {
@@ -66,7 +60,7 @@ describe('normalizeConfig', () => {
             subtitle: 'Notes',
             author: 'Jane',
         })
-        expect(warn).not.toHaveBeenCalled()
+        expect(messages()).toEqual([])
     })
 
     it('warns on invalid values and falls back to the defaults', () => {
@@ -93,7 +87,7 @@ describe('normalizeConfig', () => {
         for (const limit of [-1, 2.5, '10', true]) {
             expect(normalizeConfig({ limit }).limit).toBe(20)
         }
-        expect(warn).toHaveBeenCalledTimes(4)
+        expect(messages()).toHaveLength(4)
     })
 
     it('drops bad list entries and bad per-language values with one warning each', () => {
@@ -114,14 +108,14 @@ describe('normalizeConfig', () => {
     it('warns on a non-mapping top level', () => {
         expect(normalizeConfig(['a'])).toEqual(defaults())
         expect(normalizeConfig('atom')).toEqual(defaults())
-        expect(warn).toHaveBeenCalledTimes(2)
+        expect(messages()).toHaveLength(2)
     })
 
     it('sends warnings to the given function instead of the console', () => {
         const seen = []
         normalizeConfig({ format: 'json' }, (message) => seen.push(message))
         expect(seen).toEqual(['config/feed.yaml: invalid format "json", using "atom"'])
-        expect(warn).not.toHaveBeenCalled()
+        expect(messages()).toEqual([])
     })
 })
 
@@ -129,13 +123,13 @@ describe('loadConfig', () => {
     it('reads the site config and works without one', () => {
         const cwd = tempDir()
         expect(loadConfig({ cwd })).toEqual(defaults())
-        write(path.join(cwd, 'config/feed.yaml'), 'format: rss\n')
+        writeFiles(cwd, { 'config/feed.yaml': 'format: rss\n' })
         expect(loadConfig({ cwd }).format).toBe('rss')
     })
 
     it('honours app.folders.config', () => {
         const cwd = tempDir()
-        write(path.join(cwd, 'settings/feed.yaml'), 'limit: 3\n')
+        writeFiles(cwd, { 'settings/feed.yaml': 'limit: 3\n' })
         expect(loadConfig({ cwd, app: { folders: { config: 'settings' } } }).limit).toBe(3)
         expect(fs.existsSync(path.join(cwd, 'config'))).toBe(false)
     })
@@ -146,14 +140,14 @@ describe('resolveOrigin', () => {
         const cwd = tempDir()
         expect(resolveOrigin({ cwd, app: { origin: 'https://example.com/' } })).toBe('https://example.com')
         expect(resolveOrigin({ cwd, app: {} })).toBe('')
-        write(path.join(cwd, 'config/canonical-links.yaml'), 'app_origin: https://example.org//\n')
+        writeFiles(cwd, { 'config/canonical-links.yaml': 'app_origin: https://example.org//\n' })
         expect(resolveOrigin({ cwd, app: {} })).toBe('https://example.org')
         expect(resolveOrigin({ cwd, app: { origin: 'https://example.com' } })).toBe('https://example.com')
     })
 
     it('ignores a canonical-links file that is not a mapping', () => {
         const cwd = tempDir()
-        write(path.join(cwd, 'config/canonical-links.yaml'), '- a\n')
+        writeFiles(cwd, { 'config/canonical-links.yaml': '- a\n' })
         expect(resolveOrigin({ cwd, app: {} })).toBe('')
     })
 })
