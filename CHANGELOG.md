@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-01
+
+### Changed
+
+-   Requires Node.js 22.12.0 or later (`engines` was `^20.19.0 || >=22.0.0`). This documents the real floor: `@nera-static/core`, which the plugin runs in, already requires it.
+-   More frontmatter date keys, in this order: the published date reads `date`, `datePublished`, `published`; the updated date reads `updated`, `updatedAt`, `lastmod`, `dateModified`. `datePublished` and `dateModified` are new, and `updatedAt` now comes before `lastmod`.
+-   A date key that is set but holds no usable date (`date: 1.10.2026`, `2026-02-30`) now prints a warning for that page, `<href>: ignoring date "1.10.2026", expected a date like 2026-10-01 or 2026-10-01T09:30:00Z`, and the next key is tried. A post left without a published date is still named in the one warning listing every undated page.
+-   The package entry exports only the hooks `getAppData` and `getAssets`; the internal `CACHE_DIR` constant is no longer exported.
+-   Config, warnings, URLs, XML escaping, patterns, dates and languages come from `@nera-static/plugin-utils` (range `^1.8.0`, was `^1.6.1`). Warnings keep the `⚠️ plugin-feed:` prefix and their texts; the feed XML and the `<link>` markup are unchanged.
+-   The shipped `config/feed.yaml` lists `title`, `subtitle` and `author` as empty keys (an empty key keeps its default), so the file names every key.
+-   README follows the Nera plugin outline: Usage, Template Publishing, Styling, Generated Output (with an RSS example), Warnings, Contributing.
+
+### Fixed
+
+-   A key every JavaScript object inherits, such as `constructor:` or `toString:`, in `config/feed.yaml` warns as an unknown key; it was accepted silently.
+-   A `lang` with surrounding spaces (`lang: ' de '`) counts as `de`, and a `lang` of spaces only as absent, both in the feeds and in the `feed-link` partial; such a page was left out with a "not a language tag" warning.
+-   A `srcset` URL that contains a comma is made absolute as one URL instead of being split at the comma, and the list keeps its commas and spaces as written.
+
 ## [1.0.3] - 2026-10-25
 
 ### Fixed
