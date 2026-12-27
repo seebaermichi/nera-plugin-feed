@@ -3,6 +3,7 @@
 // links. Pure: the hooks pass the normalized config, the resolved origin and
 // core's `app`/`pagesData`.
 
+import { dropIgnoredElements } from '@nera-static/plugin-utils/html'
 import { localize } from '@nera-static/plugin-utils/lang'
 import { isRenderedPage } from '@nera-static/plugin-utils/pages'
 import { joinUrl, publicHref } from '@nera-static/plugin-utils/urls'
@@ -79,7 +80,10 @@ export function entryTags(meta) {
  * The view model of one entry for the serializers: the absolute URL it is
  * linked under, its id, title, dates, author, tags, the summary
  * (`description`, else `lead`) and the HTML with absolute URLs (null with
- * `content: summary`).
+ * `content: summary`). The HTML leaves out every element marked
+ * `data-search-ignore`: interface text other plugins add to the page (a code
+ * block's bar, the hidden hint of a link that opens in a new tab), which a
+ * feed reader would show as part of the post.
  *
  * With `shortIndexUrls` (the site's `short_index_urls`, only `true`
  * counts) an index-page post is linked by its folder (`/blog/post/`). The
@@ -97,7 +101,9 @@ export function entryView(entry, { origin, basePath, shortIndexUrls, content }) 
         author: textOr(meta.author, null),
         tags: entryTags(meta),
         summary: textOr(meta.description) ?? textOr(meta.lead, null),
-        html: content === 'summary' ? null : absolutizeContent(entry.content, { origin, basePath, href }),
+        html: content === 'summary'
+            ? null
+            : absolutizeContent(dropIgnoredElements(entry.content), { origin, basePath, href }),
     }
 }
 

@@ -82,6 +82,25 @@ describe('entries', () => {
     })
 })
 
+describe('entryView and elements marked data-search-ignore', () => {
+    const HINT = '<span class="nera-new-tab-hint" data-search-ignore style="position:absolute"> (opens in new tab)</span>'
+    const entry = (content) => ({ href: '/blog/a.html', meta: { title: 'A' }, content, published: new Date(0), updated: new Date(0) })
+
+    it('leaves a marked element out of the content, the link around it intact', () => {
+        const content = `<p>See <a href="https://example.org/" target="_blank">the docs${HINT}</a>.</p>` +
+            '<div class="nera-code"><div class="nera-code__bar" data-search-ignore><span>app.js</span><button>Copy</button></div><pre>x</pre></div>'
+        expect(entryView(entry(content), { origin, content: 'full' }).html).toBe(
+            '<p>See <a href="https://example.org/" target="_blank">the docs</a>.</p><div class="nera-code"><pre>x</pre></div>',
+        )
+    })
+
+    it('gives the same content as before for a post without such elements', () => {
+        const content = '<p>Plain <a href="/x.html">link</a> &amp; <img src="a.png" data-search="x"></p>'
+        expect(entryView(entry(content), { origin, content: 'full' }).html)
+            .toBe('<p>Plain <a href="https://example.com/x.html">link</a> &amp; <img src="https://example.com/blog/a.png" data-search="x"></p>')
+    })
+})
+
 describe('entryView with short_index_urls', () => {
     const view = (href, options = {}) => entryView(
         { meta: { title: 'A' }, href, content: '', published: new Date(0), updated: new Date(0) },

@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0] - 2026-12-27
+
+### Changed
+
+-   Entry content leaves out every element marked `data-search-ignore`, its content included: the hidden "(opens in new tab)" hint that `@nera-static/plugin-link-attributes` 3.2.0 puts into links, and the bar above a code block of `@nera-static/plugin-code-blocks` with its "Copy" button and the block's file name. A feed reader that drops inline styles showed them as text of the post. The link text and the code stay, the built pages keep the elements, and a post without such an element gives a byte-identical entry. `@nera-static/plugin-search` leaves the same elements out of its index.
+-   Requires `@nera-static/plugin-utils` `^1.19.0` (was `^1.18.0`), which brings the shared helper.
+
 ## [1.2.0] - 2026-12-27
 
 ### Added

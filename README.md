@@ -14,7 +14,7 @@ A plugin for the [Nera](https://github.com/seebaermichi/nera) static site genera
 -   One feed per language: `/feed.xml` for the site's language, `/de/feed.xml` for German posts, and so on. Never one mixed feed
 -   Atom by default, RSS 2.0 (`rss.xml`) or both with one config key
 -   Posts are the pages with the `pages/post.pug` layout (the same rule as [`@nera-static/theme-blog`](https://www.npmjs.com/package/@nera-static/theme-blog)), newest first, at most 20 per feed
--   The post's full HTML as entry content, with every link and image URL made absolute and `base_path`-aware
+-   The post's full HTML as entry content, with every link and image URL made absolute and `base_path`-aware, and without interface text marked `data-search-ignore`
 -   Dates only from the frontmatter, never from file dates, and no build time in the output, so the same site gives a byte-identical feed
 -   Index pages linked under their folder URL (`/` instead of `/index.html`) with `short_index_urls: true` in `config/app.yaml`
 -   A `<link rel="alternate">` partial that links the feed of the page's own language
@@ -176,6 +176,7 @@ The feed's own `<updated>` is the newest entry's updated date, not the time of t
 ## Entry content
 
 -   **Content:** the post's HTML (the Markdown body without the layout, after other plugins such as `@nera-static/plugin-images` changed it). Every `href`, `src`, `srcset` and `poster` URL in it is made absolute: `/img/a.png` becomes `https://example.com/img/a.png` (with `base_path` added), and `a.png` or `../b.html` are resolved against the post's own URL. URLs with a scheme (`https:`, `mailto:`, …), `//…` and `#…` are left as they are.
+-   **Left out:** every element marked `data-search-ignore`, with its content. Other plugins mark interface text that is not part of the post this way, and a feed reader that drops styles would show it as normal text: the hidden "(opens in new tab)" hint of `@nera-static/plugin-link-attributes`, and the bar above a code block of `@nera-static/plugin-code-blocks` with its "Copy" button. The bar also holds the block's file name, so a file name is not in the feed. The built pages keep these elements. Mark your own with `<aside data-search-ignore>…</aside>`; `@nera-static/plugin-search` leaves the same elements out of its index.
 -   **Summary:** `description` from the frontmatter, else `lead`.
 -   **Title:** `title`, else the post's path. **Author:** `author` (a name). **Categories:** `tags`, a list or a comma-separated string.
 -   With `content: summary`, entries carry the summary only.

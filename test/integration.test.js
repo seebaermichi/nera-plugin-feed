@@ -12,6 +12,7 @@ import { expectWellFormed } from './helpers.js'
 
 const root = path.resolve(import.meta.dirname, '..')
 const pluginEntry = path.join(root, 'index.js')
+const sibling = (name) => path.join(root, 'node_modules/@nera-static', name, 'index.js')
 const partial = fs.readFileSync(path.join(root, 'views/feed-link.pug'), 'utf-8')
 
 const markdown = (frontmatter, body = 'Text.') => `---\n${frontmatter}\n---\n${body}\n`
@@ -300,6 +301,74 @@ describe('a site with short_index_urls: true', () => {
 
     it('leaves the links inside entry content as written', () => {
         expect(readPublic(site, 'de/feed.xml')).toContain('https://example.com/de/index.html')
+    })
+})
+
+describe('a site with plugin-link-attributes and plugin-code-blocks', () => {
+    const FENCE = '```'
+    const post = markdown(
+        'title: Marked\nlayout: pages/post.pug\ndate: 2026-10-07',
+        `See [the docs](https://example.org/docs) for more.\n\n${FENCE}js:app.js\nconst a = 1\n${FENCE}`,
+    )
+    const plain = markdown('title: Plain\nlayout: pages/post.pug\ndate: 2026-10-08', 'Nothing <em>special</em> here.')
+    let site
+    let warnings
+
+    beforeAll(async () => {
+        site = makeSite({
+            plugins: {
+                feed: pluginEntry,
+                'code-blocks': sibling('plugin-code-blocks'),
+                'link-attributes': sibling('plugin-link-attributes'),
+            },
+            files: {
+                'config/feed.yaml': 'format: both\n',
+                'config/link-attributes.yaml':
+                    'attributes:\n  - target="_blank"\nnew_tab_hint:\n  en: "(opens in new tab)"\n',
+                'views/pages/post.pug': LAYOUT,
+                'views/vendor/plugin-feed/feed-link.pug': partial,
+                'pages/blog/marked.md': post,
+                'pages/blog/plain.md': plain,
+            },
+        })
+        warnings = (await buildSite(site)).warnings
+    }, 60_000)
+
+    it('builds without warnings and keeps the marked elements in the page', () => {
+        expect(warnings).toEqual([])
+        const html = readPublic(site, 'blog/marked.html')
+        expect(html).toContain('(opens in new tab)')
+        expect(html.match(/data-search-ignore/g)).toHaveLength(2)
+        expect(html).toContain('app.js')
+    })
+
+    it('leaves the hint and the code-block bar out of Atom and RSS, the link and the code intact', () => {
+        for (const rel of ['feed.xml', 'rss.xml']) {
+            const xml = readPublic(site, rel)
+            expectWellFormed(xml)
+            expect(xml).not.toContain('data-search-ignore')
+            expect(xml).not.toContain('opens in new tab')
+            expect(xml).not.toContain('app.js')
+            expect(xml).toContain('&lt;a href=&quot;https://example.org/docs&quot; target=&quot;_blank&quot;&gt;the docs&lt;/a&gt; for more.')
+            expect(xml).toContain('const&lt;/span&gt; a = ')
+        }
+    })
+
+    it('writes the post without marked elements as it would without the two plugins', async () => {
+        const alone = makeSite({ plugins: { feed: pluginEntry }, files: {
+            'config/feed.yaml': 'format: both\n',
+            'views/pages/post.pug': LAYOUT,
+            'views/vendor/plugin-feed/feed-link.pug': partial,
+            'pages/blog/plain.md': plain,
+        } })
+        await buildSite(alone)
+        const plainEntry = (dir, rel, open, close) => {
+            const xml = readPublic(dir, rel)
+            const at = xml.indexOf('Plain')
+            return xml.slice(xml.lastIndexOf(open, at), xml.indexOf(close, at))
+        }
+        expect(plainEntry(site, 'feed.xml', '<entry>', '</entry>')).toBe(plainEntry(alone, 'feed.xml', '<entry>', '</entry>'))
+        expect(plainEntry(site, 'rss.xml', '<item>', '</item>')).toBe(plainEntry(alone, 'rss.xml', '<item>', '</item>'))
     })
 })
 
