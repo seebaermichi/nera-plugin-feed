@@ -26,7 +26,7 @@ function entryLines(entry) {
         '    <entry>',
         text('        ', 'title', entry.title),
         link('        ', 'alternate', 'text/html', entry.url),
-        text('        ', 'id', entry.url),
+        text('        ', 'id', entry.id),
         `        <published>${rfc3339(entry.published)}</published>`,
         `        <updated>${rfc3339(entry.updated)}</updated>`,
     ]

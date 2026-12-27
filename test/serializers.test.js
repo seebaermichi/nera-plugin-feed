@@ -5,6 +5,7 @@ import { expectWellFormed } from './helpers.js'
 
 const entry = (extra = {}) => ({
     url: 'https://example.com/blog/a.html',
+    id: 'https://example.com/blog/a.html',
     title: 'A & B',
     published: new Date('2026-10-01T00:00:00Z'),
     updated: new Date('2026-10-05T09:30:00Z'),
@@ -32,7 +33,7 @@ describe('buildAtom', () => {
             subtitle: 'Notes',
             entries: [
                 entry({ author: 'Jane', tags: ['x', 'y & z'], summary: 'Short.' }),
-                entry({ url: 'https://example.com/old.html', title: 'Old', published: new Date('2026-01-01T00:00:00Z'), updated: new Date('2026-01-01T00:00:00Z') }),
+                entry({ url: 'https://example.com/old.html', id: 'https://example.com/old.html', title: 'Old', published: new Date('2026-01-01T00:00:00Z'), updated: new Date('2026-01-01T00:00:00Z') }),
             ],
         }))
         expect(xml).toBe([

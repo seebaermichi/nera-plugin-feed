@@ -277,6 +277,32 @@ describe('a site with content: summary and a limit', () => {
     })
 })
 
+describe('a site with short_index_urls: true', () => {
+    let site
+
+    beforeAll(async () => {
+        site = bilingualSite({
+            'config/app.yaml': 'name: Demo\nlang: en\norigin: https://example.com/\nshort_index_urls: true\n',
+            'pages/blog/folder/index.md': markdown('title: In a folder\nlayout: pages/post.pug\ndate: 2026-10-06'),
+        })
+        await buildSite(site)
+    }, 60_000)
+
+    it('links the home page and an index-page post by their folder, the id stays', () => {
+        const feed = readPublic(site, 'feed.xml')
+        expectWellFormed(feed)
+        expect(feed).toContain('<link rel="alternate" type="text/html" href="https://example.com/"/>')
+        expect(feed).toContain('<link rel="alternate" type="text/html" href="https://example.com/blog/folder/"/>')
+        expect(feed).toContain('<id>https://example.com/blog/folder/index.html</id>')
+        expect(feed).toContain('<link rel="alternate" type="text/html" href="https://example.com/blog/hello.html"/>')
+        expect(readPublic(site, 'de/feed.xml')).toContain('<link rel="alternate" type="text/html" href="https://example.com/de/"/>')
+    })
+
+    it('leaves the links inside entry content as written', () => {
+        expect(readPublic(site, 'de/feed.xml')).toContain('https://example.com/de/index.html')
+    })
+})
+
 describe('a site without an origin', () => {
     let dir
     let warnings

@@ -68,6 +68,7 @@ describe('entries', () => {
         }
         expect(entryView(entry, { origin, basePath: '/sub', content: 'full' })).toEqual({
             url: 'https://example.com/sub/blog/a.html',
+            id: 'https://example.com/sub/blog/a.html',
             title: 'A',
             published: entry.published,
             updated: entry.updated,
@@ -78,6 +79,36 @@ describe('entries', () => {
         })
         const bare = entryView({ ...entry, meta: { description: 'D', lead: 'L' } }, { origin, content: 'summary' })
         expect(bare).toMatchObject({ title: '/blog/a.html', author: null, summary: 'D', html: null })
+    })
+})
+
+describe('entryView with short_index_urls', () => {
+    const view = (href, options = {}) => entryView(
+        { meta: { title: 'A' }, href, content: '', published: new Date(0), updated: new Date(0) },
+        { origin, content: 'summary', shortIndexUrls: true, ...options },
+    )
+
+    it('links an index-page post by its folder and keeps its id', () => {
+        expect(view('/blog/post/index.html')).toMatchObject({
+            url: 'https://example.com/blog/post/',
+            id: 'https://example.com/blog/post/index.html',
+        })
+        expect(view('/de/blog/post/index.html', { basePath: '/sub' })).toMatchObject({
+            url: 'https://example.com/sub/de/blog/post/',
+            id: 'https://example.com/sub/de/blog/post/index.html',
+        })
+    })
+
+    it('leaves every other post as it is', () => {
+        for (const href of ['/blog/post.html', '/myindex.html']) {
+            expect(view(href)).toMatchObject({ url: `https://example.com${href}`, id: `https://example.com${href}` })
+        }
+    })
+
+    it('is switched on by true alone', () => {
+        for (const shortIndexUrls of [undefined, false, 'true', 1]) {
+            expect(view('/blog/post/index.html', { shortIndexUrls }).url).toBe('https://example.com/blog/post/index.html')
+        }
     })
 })
 
@@ -128,6 +159,40 @@ describe('buildFeeds', () => {
         const files = buildFeeds({ groups, defaultLang: 'en', pagesData: nasty, config, app: { name: 'Demo' }, origin })
         for (const { xml } of files) expectWellFormed(xml)
         expect(files[0].xml).toContain('<title>Bell &amp; &lt;tab&gt;</title>')
+    })
+
+    it('links the home page and index-page posts by their folder with short_index_urls, ids unchanged', () => {
+        const config = { ...defaults(), format: 'both' }
+        const site = [
+            { content: '', meta: { layout: 'pages/default.pug', href: '/index.html', title: 'Home' } },
+            { content: '<p>en</p>', meta: { layout: 'pages/post.pug', href: '/blog/a/index.html', title: 'A', date: '2026-10-01' } },
+            { content: '<p>b</p>', meta: { layout: 'pages/post.pug', href: '/blog/b.html', title: 'B', date: '2026-10-02' } },
+        ]
+        const build = (app) => {
+            const { groups } = collectEntries(site, { lang: 'en', layouts: config.layouts })
+            return buildFeeds({ groups, defaultLang: 'en', pagesData: site, config, app, origin })
+        }
+        const long = build({ name: 'Demo', basePath: '/sub' })
+        const [atom, rss] = build({ name: 'Demo', basePath: '/sub', short_index_urls: true })
+
+        expect(atom.xml).toContain('<link rel="alternate" type="text/html" href="https://example.com/sub/"/>')
+        expect(atom.xml).toContain('<link rel="alternate" type="text/html" href="https://example.com/sub/blog/a/"/>')
+        expect(atom.xml).toContain('<id>https://example.com/sub/blog/a/index.html</id>')
+        expect(atom.xml).toContain('<link rel="self" type="application/atom+xml" href="https://example.com/sub/feed.xml"/>')
+        expect(rss.xml).toContain('<link>https://example.com/sub/</link>')
+        expect(rss.xml).toContain('<link>https://example.com/sub/blog/a/</link>')
+        expect(rss.xml).toContain('<guid isPermaLink="true">https://example.com/sub/blog/a/index.html</guid>')
+        // Nothing but the three links differs from the feed without the key.
+        const lengthen = (xml) => xml
+            .replace('href="https://example.com/sub/"/>', 'href="https://example.com/sub/index.html"/>')
+            .replace('href="https://example.com/sub/blog/a/"/>', 'href="https://example.com/sub/blog/a/index.html"/>')
+            .replace('<link>https://example.com/sub/</link>', '<link>https://example.com/sub/index.html</link>')
+            .replace('<link>https://example.com/sub/blog/a/</link>', '<link>https://example.com/sub/blog/a/index.html</link>')
+        expect(lengthen(atom.xml)).toBe(long[0].xml)
+        expect(lengthen(rss.xml)).toBe(long[1].xml)
+        for (const value of [false, 'true', 1]) {
+            expect(build({ name: 'Demo', basePath: '/sub', short_index_urls: value })).toEqual(long)
+        }
     })
 
     it('writes nothing without groups', () => {

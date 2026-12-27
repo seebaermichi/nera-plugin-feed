@@ -16,6 +16,7 @@ A plugin for the [Nera](https://github.com/seebaermichi/nera) static site genera
 -   Posts are the pages with the `pages/post.pug` layout (the same rule as [`@nera-static/theme-blog`](https://www.npmjs.com/package/@nera-static/theme-blog)), newest first, at most 20 per feed
 -   The post's full HTML as entry content, with every link and image URL made absolute and `base_path`-aware
 -   Dates only from the frontmatter, never from file dates, and no build time in the output, so the same site gives a byte-identical feed
+-   Index pages linked under their folder URL (`/` instead of `/index.html`) with `short_index_urls: true` in `config/app.yaml`
 -   A `<link rel="alternate">` partial that links the feed of the page's own language
 -   Works without configuration
 
@@ -190,6 +191,24 @@ The feed title is `name` from `config/app.yaml` unless `title` sets one, for eve
 ## `base_path`
 
 On a site deployed under a `base_path` (e.g. `https://example.com/blog/`), every URL in the feed includes it: links, ids, and the URLs inside entry content. Nera only rewrites `base_path` in HTML, CSS and JSON files, so the plugin adds it to the XML itself. A URL in a post that already starts with the `base_path` is not prefixed twice.
+
+## Short URLs for index pages
+
+By default the feed links a language's home page and a post that is an index page (`pages/blog/post/index.md`) with `/index.html`. To link them by their folder instead, set the site-wide key in `config/app.yaml` (not in `config/feed.yaml`):
+
+```yaml
+short_index_urls: true
+```
+
+| Link | Default | `short_index_urls: true` |
+| --- | --- | --- |
+| the feed's home page | `https://example.com/index.html` | `https://example.com/` |
+| a post `pages/blog/post/index.md` | `https://example.com/blog/post/index.html` | `https://example.com/blog/post/` |
+| a post `pages/blog/post.md` | `https://example.com/blog/post.html` | unchanged |
+
+Only `true` turns it on. **An entry's id does not change**: `<id>` in Atom and `<guid>` in RSS keep the `/index.html` form, because the id is how a feed reader recognises a post, and a new id would show every such post as new on the day you switch the key on. The feeds' own URLs (`/feed.xml`) and the links inside a post's content stay as they are too.
+
+`@nera-static/plugin-sitemap` (1.3.0 or later), `@nera-static/plugin-canonical-links` (2.4.0) and `@nera-static/plugin-structured-data` (2.1.0) read the same key, so all four name the same URL.
 
 ## Plugin order
 

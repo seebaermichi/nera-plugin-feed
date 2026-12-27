@@ -5,7 +5,7 @@
 
 import { localize } from '@nera-static/plugin-utils/lang'
 import { isRenderedPage } from '@nera-static/plugin-utils/pages'
-import { joinUrl } from '@nera-static/plugin-utils/urls'
+import { joinUrl, publicHref } from '@nera-static/plugin-utils/urls'
 import { textOr } from '@nera-static/plugin-utils/values'
 import { ATOM_TYPE, buildAtom } from './atom.js'
 import { absolutizeContent } from './content.js'
@@ -76,14 +76,21 @@ export function entryTags(meta) {
 }
 
 /**
- * The view model of one entry for the serializers: absolute URL,
- * title, dates, author, tags, the summary (`description`, else `lead`) and
- * the HTML with absolute URLs (null with `content: summary`).
+ * The view model of one entry for the serializers: the absolute URL it is
+ * linked under, its id, title, dates, author, tags, the summary
+ * (`description`, else `lead`) and the HTML with absolute URLs (null with
+ * `content: summary`).
+ *
+ * With `shortIndexUrls` (the site's `short_index_urls`, only `true`
+ * counts) an index-page post is linked by its folder (`/blog/post/`). The
+ * `id` never follows the key: it is the entry's identity in feed readers,
+ * and a changed id would show the post as new.
  */
-export function entryView(entry, { origin, basePath, content }) {
+export function entryView(entry, { origin, basePath, shortIndexUrls, content }) {
     const { meta, href } = entry
     return {
-        url: joinUrl(origin, basePath, href),
+        url: joinUrl(origin, basePath, publicHref(href, { short_index_urls: shortIndexUrls })),
+        id: joinUrl(origin, basePath, href),
         title: textOr(meta.title, href),
         published: entry.published,
         updated: entry.updated,
@@ -136,7 +143,10 @@ export function buildFeeds({ groups, defaultLang, pagesData, config, app, origin
     const files = []
     for (const [lang, entries] of groups) {
         const title = feedTitle({ config, app, lang, origin })
-        const views = entries.map((entry) => entryView(entry, { origin, basePath, content: config.content }))
+        const shortIndexUrls = app?.short_index_urls
+        const views = entries.map((entry) => entryView(entry, {
+            origin, basePath, shortIndexUrls, content: config.content,
+        }))
         for (const format of FORMATS[config.format]) {
             const to = feedPath(lang, defaultLang, format)
             const xml = FILES[format].build({
@@ -145,7 +155,7 @@ export function buildFeeds({ groups, defaultLang, pagesData, config, app, origin
                 subtitle: feedSubtitle({ config, app, lang }),
                 author: feedAuthor({ config, app, title }),
                 selfUrl: joinUrl(origin, basePath, `/${to}`),
-                homeUrl: joinUrl(origin, basePath, homeHref(lang, defaultLang, pagesData)),
+                homeUrl: joinUrl(origin, basePath, publicHref(homeHref(lang, defaultLang, pagesData), app)),
                 entries: views,
             })
             files.push({ to, xml })

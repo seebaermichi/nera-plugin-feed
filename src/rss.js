@@ -29,7 +29,7 @@ function itemLines(entry) {
         '        <item>',
         plain('            ', 'title', entry.title),
         text('            ', 'link', entry.url),
-        `            <guid isPermaLink="true">${escapeXml(entry.url)}</guid>`,
+        `            <guid isPermaLink="true">${escapeXml(entry.id)}</guid>`,
         `            <pubDate>${rfc822(entry.published)}</pubDate>`,
     ]
     if (entry.author) lines.push(plain('            ', 'dc:creator', entry.author))

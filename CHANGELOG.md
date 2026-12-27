@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-12-27
+
+### Added
+
+-   `short_index_urls: true` in `config/app.yaml` links index pages by their folder URL: the feed's home page as `https://example.com/` instead of `https://example.com/index.html`, and a post `pages/blog/post/index.md` as `/blog/post/`, in the Atom `<link>` and the RSS `<link>`. Entry ids (`<id>`, `<guid>`) keep the `/index.html` form, so no feed reader shows a post as new when a site switches the key on. Without the key, or with any value but `true`, the feeds stay byte-identical.
+
+### Changed
+
+-   Requires `@nera-static/plugin-utils` `^1.18.0` (was `^1.8.0`).
+
 ## [1.1.0] - 2026-12-01
 
 ### Changed
